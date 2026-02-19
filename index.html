@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock CRM Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+body { margin:0; font-family:'Inter',sans-serif; background:#f5f7fb; color:#333; }
+.app { display:flex; height:100vh; }
+.sidebar { width:70px; background:white; border-right:1px solid #e0e0e0; display:flex; flex-direction:column; align-items:center; padding-top:10px; gap:20px; }
+.sidebar .material-icons { cursor:pointer; color:#666; padding:10px; border-radius:10px; }
+.sidebar .material-icons:hover { background:#eef3ff; color:#1a73e8; }
+.main { flex:1; display:flex; flex-direction:column; }
+.header { background:white; padding:15px 20px; border-bottom:1px solid #e0e0e0; display:flex; gap:20px; align-items:center; justify-content:space-between; }
+.header-left { display:flex; align-items:center; gap:20px; }
+.customer-badge { background:#eef3ff; padding:6px 12px; border-radius:20px; font-size:14px; font-weight:500; }
+.search-container { position:relative; }
+input[type=text] { padding:10px 12px; border-radius:8px; border:1px solid #ccc; width:280px; }
+.dropdown { position:absolute; top:42px; left:0; width:100%; background:white; border:1px solid #ddd; border-radius:8px; display:none; max-height:160px; overflow-y:auto; z-index:10; }
+.dropdown div { padding:10px; cursor:pointer; }
+.dropdown div:hover { background:#f0f4ff; }
+.content { display:flex; flex:1; }
+.panel-left, .panel-right { padding:20px; }
+.panel-left { width:55%; }
+.panel-right { width:45%; border-left:1px solid #e0e0e0; background:white; }
+.card { background:white; border-radius:14px; padding:15px; box-shadow:0 2px 6px rgba(0,0,0,0.05); margin-bottom:20px; }
+.title { font-weight:600; margin-bottom:10px; }
+textarea { width:100%; height:220px; border-radius:10px; border:1px solid #ccc; padding:10px; font-family:inherit; }
+.case-number { font-weight:600; background:#eef3ff; padding:6px 10px; border-radius:8px; }
+.hidden { display:none; }
+.search-bar { display:flex; align-items:center; gap:10px; }
+.issue-dropdown { margin-top:10px; border:1px solid #ddd; border-radius:8px; background:white; display:none; }
+.issue-dropdown div { padding:10px; cursor:pointer; }
+.issue-dropdown div:hover { background:#f0f4ff; }
+.resolution-box { margin-top:15px; padding:15px; background:#f8fbff; border:1px solid #dbe7ff; border-radius:10px; white-space:pre-line; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="sidebar">
+  <span class="material-icons" id="overviewBtn">dashboard</span>
+  <span class="material-icons">timeline</span>
+  <span class="material-icons">person</span>
+  <span class="material-icons" id="troubleshootBtn">build</span>
+  <span class="material-icons">help</span>
+</div>
+
+<!-- CRM PAGE -->
+<div class="main" id="crmPage">
+  <div class="header">
+    <div class="header-left">
+      <div class="search-container">
+        <input type="text" id="nameInput" placeholder="Type name or email">
+        <div class="dropdown" id="nameDropdown"></div>
+      </div>
+      <div class="case-number">Case # 3-5627000040621</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="panel-left">
+      <div class="card">
+        <div class="title">Customer Profile</div>
+        <div id="profileOutput">Type a customer name to load profile.</div>
+      </div>
+    </div>
+
+    <div class="panel-right">
+      <div class="title">Case Note</div>
+      <textarea placeholder="Type case notes here..."></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- TROUBLESHOOT PAGE -->
+<div class="main hidden" id="troubleshootPage">
+  <div class="header">
+    <div class="header-left">
+      <strong>Troubleshooting Tool</strong>
+      <div id="activeCustomer" class="customer-badge hidden"></div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="panel-left">
+      <div class="card">
+        <div class="search-bar">
+          <input type="text" id="issueInput" placeholder="Search customer issues">
+          <span class="material-icons">search</span>
+        </div>
+        <div class="issue-dropdown" id="issueDropdown"></div>
+        <div id="resolutionOutput" class="resolution-box hidden"></div>
+      </div>
+    </div>
+
+    <div class="panel-right">
+      <div class="title">Case Note</div>
+      <textarea placeholder="Type case notes here..."></textarea>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const customers = {
+  "Taylor James": {
+    email:"taylorjames123@gmail.com",
+    profile:`Name: James Taylor<br>Email: taylorjames123@gmail.com<br>Address: 123 ABC street, New York, NY<br>Customer history: No call history.`
+  },
+  "Frank Miller": {
+    email:"frank49@gmail.com",
+    profile:`Name: Frank Miller<br>Email: frank49@gmail.com<br>Address: 555 XYZ lane, Tucson, TX<br>Customer history: No call history.`
+  },
+  "Stewart Smith": {
+    email:"stewartsmith12@gmail.com",
+    profile:`Name: Stewart Smith<br>Email: stewartsmith12@gmail.com<br>Address: 49 East Highway, Boston, MA<br>Customer history: No case history.`
+  }
+};
+
+let selectedCustomer = null;
+
+const nameInput=document.getElementById('nameInput');
+const dropdown=document.getElementById('nameDropdown');
+const profileOutput=document.getElementById('profileOutput');
+const activeCustomer=document.getElementById('activeCustomer');
+
+nameInput.addEventListener('input',()=>{
+  const val=nameInput.value.toLowerCase();
+  dropdown.innerHTML='';
+  if(!val){ dropdown.style.display='none'; return; }
+
+  Object.keys(customers).forEach(name=>{
+    if(name.toLowerCase().includes(val)){
+      const div=document.createElement('div');
+      div.innerHTML=`${name} — ${customers[name].email}`;
+      div.onclick=()=>{
+        selectedCustomer = name;
+        nameInput.value=name+' - '+customers[name].email;
+        dropdown.style.display='none';
+        profileOutput.innerHTML=customers[name].profile;
+        activeCustomer.textContent = name + " | " + customers[name].email;
+        activeCustomer.classList.remove('hidden');
+      };
+      dropdown.appendChild(div);
+    }
+  });
+  dropdown.style.display='block';
+});
+
+// Navigation
+const troubleshootBtn=document.getElementById('troubleshootBtn');
+const overviewBtn=document.getElementById('overviewBtn');
+const crmPage=document.getElementById('crmPage');
+const troubleshootPage=document.getElementById('troubleshootPage');
+
+troubleshootBtn.onclick=()=>{
+  crmPage.classList.add('hidden');
+  troubleshootPage.classList.remove('hidden');
+  if(selectedCustomer){
+    activeCustomer.classList.remove('hidden');
+  }
+};
+
+overviewBtn.onclick=()=>{
+  troubleshootPage.classList.add('hidden');
+  crmPage.classList.remove('hidden');
+};
+
+// Issues + Resolution
+const issues=[
+"Device Set Up","Device Clean Up","Device Back Up","Device Shut Down",
+"Account sign up","reset password","new user","malfunctioning device",
+"refund","request for home repair","replacement"
+];
+
+const issueInput=document.getElementById('issueInput');
+const issueDropdown=document.getElementById('issueDropdown');
+const resolutionOutput=document.getElementById('resolutionOutput');
+
+const resetPasswordResolution=`Resolution for Reset Password
+
+1. Make sure the customer is on the Google Home app
+2. Click/tap the Login Help button
+3. Click/tap Forgot Password button, enter their email, and select Reset Password. A confirmation will show that the password reset email has been sent
+4. Have the customer check their email from Google Home. Click on the Click Here button
+5. The customer will be redirected to account.googlehome.com where they can enter their new password
+6. Once the customer sees the confirmation that their password has been reset, have them login again`;
+
+issueInput.addEventListener('input',()=>{
+  const val=issueInput.value.toLowerCase();
+  issueDropdown.innerHTML='';
+  resolutionOutput.classList.add('hidden');
+
+  if(!val){ issueDropdown.style.display='none'; return; }
+
+  issues.forEach(issue=>{
+    if(issue.toLowerCase().includes(val)){
+      const div=document.createElement('div');
+      div.textContent=issue;
+      div.onclick=()=>{
+        issueInput.value=issue;
+        issueDropdown.style.display='none';
+        showResolution(issue);
+      };
+      issueDropdown.appendChild(div);
+    }
+  });
+  issueDropdown.style.display='block';
+
+  showResolution(val);
+});
+
+function showResolution(text){
+  if(text.includes('reset password')){
+    resolutionOutput.textContent=resetPasswordResolution;
+    resolutionOutput.classList.remove('hidden');
+  }
+}
+</script>
+</body>
+</html>
